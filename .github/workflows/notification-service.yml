@@ -52,7 +52,7 @@ jobs:
           working-directory: notification_service
 
       - name: Prepare RuboCop cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         env:
           DEPENDENCIES_HASH: ${{ hashFiles('notification_service/.ruby-version', 'notification_service/**/.rubocop.yml', 'notification_service/**/.rubocop_todo.yml', 'notification_service/Gemfile.lock') }}
         with:
