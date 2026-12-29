@@ -52,7 +52,7 @@ jobs:
           working-directory: inventory_service
 
       - name: Prepare RuboCop cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         env:
           DEPENDENCIES_HASH: ${{ hashFiles('inventory_service/.ruby-version', 'inventory_service/**/.rubocop.yml', 'inventory_service/**/.rubocop_todo.yml', 'inventory_service/Gemfile.lock') }}
         with:

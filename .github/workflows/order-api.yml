@@ -52,7 +52,7 @@ jobs:
           working-directory: order_api
 
       - name: Prepare RuboCop cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         env:
           DEPENDENCIES_HASH: ${{ hashFiles('order_api/.ruby-version', 'order_api/**/.rubocop.yml', 'order_api/**/.rubocop_todo.yml', 'order_api/Gemfile.lock') }}
         with:
