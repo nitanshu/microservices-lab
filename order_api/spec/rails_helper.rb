@@ -66,6 +66,13 @@ RSpec.configure do |config|
   # To enable this behaviour uncomment the line below.
   # config.infer_spec_type_from_file_location!
 
+  # Stub Kafka event publishing so specs run fast without a live Kafka broker.
+  config.before(:each) do
+    allow(OrderEventsProducer).to receive(:publish_order_created)
+    allow(OrderEventsProducer).to receive(:publish_order_succeeded)
+    allow(OrderEventsProducer).to receive(:publish_order_failed)
+  end
+
   # Override Rails's default www.example.com test host in request specs.
   config.before(:each, type: :request) do
     host! ENV.fetch("APP_HOST", "localhost")

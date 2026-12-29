@@ -6,10 +6,6 @@ RSpec.describe "Orders", type: :request do
   let(:token) { JsonWebToken.encode(customer_id: customer.id) }
   let(:headers) { { "Authorization" => "Bearer #{token}" } }
 
-  before do
-    allow(OrderEventsProducer).to receive(:publish_order_created)
-  end
-
   describe "GET /orders" do
     it "returns 200 with only the current customer's orders newest-first including order_items" do
       older = Orders::Create.call(
