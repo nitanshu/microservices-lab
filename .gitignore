@@ -1,0 +1,17 @@
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor / IDE files
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+
+# Local AI / agent config
+.gemini/
+
+# Root-level environment files & logs
+/.env*
+*.log
