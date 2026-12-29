@@ -6,6 +6,40 @@ RSpec.describe "Orders", type: :request do
   let(:token) { JsonWebToken.encode(customer_id: customer.id) }
   let(:headers) { { "Authorization" => "Bearer #{token}" } }
 
+  before do
+    allow(OrderEventsProducer).to receive(:publish_order_created)
+  end
+
+  describe "GET /orders" do
+    it "returns 200 with only the current customer's orders newest-first including order_items" do
+      older = Orders::Create.call(
+        customer: customer,
+        items: [ { sku: "KB-101", quantity: 1, unit_price: 4500.0 } ]
+      )
+      newer = Orders::Create.call(
+        customer: customer,
+        items: [ { sku: "MS-202", quantity: 2, unit_price: 1200.0 } ]
+      )
+      Orders::Create.call(
+        customer: other_customer,
+        items: [ { sku: "MN-303", quantity: 1, unit_price: 18500.0 } ]
+      )
+
+      get "/orders", headers: headers
+
+      expect(response).to have_http_status(:ok)
+      body = response.parsed_body
+      expect(body.map { |o| o["id"] }).to eq([ newer.id, older.id ])
+      expect(body.first["order_items"].first["sku"]).to eq("MS-202")
+    end
+
+    it "returns 401 when Authorization header is missing" do
+      get "/orders"
+
+      expect(response).to have_http_status(:unauthorized)
+    end
+  end
+
   describe "POST /orders" do
     it "returns 401 when Authorization header is missing" do
       post "/orders", params: { items: [ { sku: "A1", quantity: 1, unit_price: 10.0 } ] }, as: :json

@@ -10,7 +10,12 @@
 items = [
   { sku: "KB-101", warehouse_code: "DEL-W1", available_quantity: 25, reserved_quantity: 0, status: "active" },
   { sku: "MS-202", warehouse_code: "DEL-W1", available_quantity: 2,  reserved_quantity: 0, status: "active" },
-  { sku: "MN-303", warehouse_code: "BLR-W2", available_quantity: 0,  reserved_quantity: 0, status: "out_of_stock" }
+  { sku: "MN-303", warehouse_code: "BLR-W2", available_quantity: 0,  reserved_quantity: 0, status: "out_of_stock" },
+  { sku: "HD-404", warehouse_code: "DEL-W1", available_quantity: 14, reserved_quantity: 0, status: "active" },
+  { sku: "WC-505", warehouse_code: "BLR-W2", available_quantity: 9,  reserved_quantity: 0, status: "active" },
+  { sku: "DK-606", warehouse_code: "MUM-W1", available_quantity: 6,  reserved_quantity: 0, status: "active" },
+  { sku: "ST-707", warehouse_code: "DEL-W1", available_quantity: 30, reserved_quantity: 0, status: "active" },
+  { sku: "MC-808", warehouse_code: "BLR-W2", available_quantity: 4,  reserved_quantity: 0, status: "active" }
 ]
 
 items.each do |attrs|

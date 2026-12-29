@@ -2,6 +2,13 @@
 class OrdersController < ApplicationController
   before_action :authenticate_client!
 
+  # GET /orders
+  # Lists orders belonging to `@current_customer` (newest first) with their `order_items`.
+  def index
+    orders = @current_customer.orders.includes(:order_items).order(created_at: :desc)
+    render json: orders.as_json(include: :order_items), status: :ok
+  end
+
   # POST /orders
   # Creates an order with line items via `Orders::Create` and returns it with 201 Created.
   # Returns 422 Unprocessable Entity if items are empty or fail model validations.

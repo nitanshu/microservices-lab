@@ -11,6 +11,7 @@ An event-driven Ruby on Rails 8.1 microservices workspace demonstrating order pr
 | [`order_api`](file:///home/nitanshu/workspace/microservices-lab/order_api) | `3000` | `order_api_*` | `/0` | Customer & JWT auth, order creation, publishes `order.created`, `order.succeeded`, `order.failed`; consumes `inventory` |
 | [`inventory_service`](file:///home/nitanshu/workspace/microservices-lab/inventory_service) | `3002` | `inventory_service_*` | — | Manages `InventoryItem` & `InventoryReservation`; consumes `order.created`, reserves stock, publishes `inventory.reserved` / `inventory.out_of_stock` |
 | [`notification_service`](file:///home/nitanshu/workspace/microservices-lab/notification_service) | `3001` | `notification_service_*` | `/1` | Consumes `order.succeeded` & `order.failed`, stores idempotent `Notification` rows, delivers emails via Sidekiq + `letter_opener` |
+| [`storefront_ui`](file:///home/nitanshu/workspace/microservices-lab/storefront_ui) | `5173` | — | — | React + TypeScript + Vite SPA e-commerce storefront with live 5-stage Kafka event-flow tracker & system monitor |
 
 ---
 
@@ -91,6 +92,77 @@ done
 
 ## Running the Services
 
+### Quick Start (All Services)
+Use [start.sh](file:///home/nitanshu/workspace/microservices-lab/start.sh) to launch Kafka, all 3 Rails APIs, Karafka consumers, Sidekiq, and `storefront_ui` in a single command (press `Ctrl+C` to stop everything cleanly):
+
+```bash
+# First run (seeds databases idempotently, then starts everything)
+./start.sh --seed
+
+# Subsequent runs
+./start.sh
+```
+
+**Options & Environment Variables:**
+- `--seed` — run idempotent `bundle exec rails db:seed` for `order_api`, `inventory_service`, and `notification_service` before starting
+- `--no-kafka` — skip Kafka, Karafka consumers, and Sidekiq (starts only the 3 Rails HTTP APIs + `storefront_ui`)
+- `--no-ui` — skip starting `storefront_ui` (React + TypeScript SPA)
+- `-h`, `--help` — show usage, ports, options, and log locations
+- `KAFKA_HOME=/path/to/kafka` — override the Kafka installation path (default: `/home/nitanshu/kafka`)
+
+**What `start.sh` handles automatically:**
+- Verifies PostgreSQL (`pg_isready`) and Redis (`redis-cli ping`) are running (and adds `~/.rbenv/shims` to `PATH` for non-interactive shells).
+- Reuses any service already listening on its port (`9092`, `3000`, `3001`, `3002`, `5173`) instead of failing.
+- Clears stale `tmp/pids/server.pid` files before launching Rails servers.
+- Formats Kafka KRaft storage only if `<log.dirs>/meta.properties` is missing and ensures the `orders` and `inventory` topics exist (3 partitions, replication factor 1).
+- Runs `npm install` in `storefront_ui/` automatically if `node_modules/` is missing.
+- Waits for HTTP readiness (`/up` on `:3000`, `:3001`, `:3002`, and `:5173`) and prints a summary table of URLs, PIDs, and log paths.
+- Cleanly stops every process it started on `Ctrl+C` (process-group `SIGTERM` with `SIGKILL` fallback), leaving pre-existing external services untouched.
+
+| Process | Port / Endpoint | Log File |
+| --- | --- | --- |
+| Apache Kafka (KRaft) | `localhost:9092` (`orders`, `inventory`) | `.logs/kafka.log` |
+| `order_api` | `http://localhost:3000` (`/up`) | `.logs/order_api.log` |
+| `order_api` Karafka consumer | `order_api_inventory_group` | `.logs/order_api_karafka.log` |
+| `inventory_service` | `http://localhost:3002` (`/up`) | `.logs/inventory_service.log` |
+| `inventory_service` Karafka consumer | `inventory_service_orders_group` | `.logs/inventory_service_karafka.log` |
+| `notification_service` | `http://localhost:3001` (`/up`) | `.logs/notification_service.log` |
+| `notification_service` Karafka consumer | `notification_service_orders_group` | `.logs/notification_service_karafka.log` |
+| `notification_service` Sidekiq worker | Redis DB `/1` (`DeliverNotificationWorker`) | `.logs/notification_service_sidekiq.log` |
+| `storefront_ui` | `http://localhost:5173` | `.logs/storefront_ui.log` |
+
+### Logs & Monitoring (`.logs/`)
+When running via `./start.sh`, stdout and stderr for every managed process are redirected to `.logs/<process>.log` (gitignored via the root [.gitignore](file:///home/nitanshu/workspace/microservices-lab/.gitignore) and freshly truncated on each `./start.sh` run). Rails also continues writing its standard per-service logs to `<service>/log/development.log`.
+
+| Log File | Contents |
+| --- | --- |
+| `.logs/kafka.log` | Apache Kafka broker (KRaft, `:9092`) startup, topic creation, and broker activity |
+| `.logs/order_api.log` | `order_api` HTTP server (`:3000`) requests and logs |
+| `.logs/order_api_karafka.log` | `order_api` Karafka consumer (`InventoryConsumer`) |
+| `.logs/inventory_service.log` | `inventory_service` HTTP server (`:3002`) requests and logs |
+| `.logs/inventory_service_karafka.log` | `inventory_service` Karafka consumer (`OrdersConsumer`) |
+| `.logs/notification_service.log` | `notification_service` HTTP server (`:3001`) requests and logs |
+| `.logs/notification_service_karafka.log` | `notification_service` Karafka consumer (`OrdersConsumer`) |
+| `.logs/notification_service_sidekiq.log` | `notification_service` Sidekiq worker (`DeliverNotificationWorker`) |
+| `.logs/storefront_ui.log` | React + Vite dev server (`:5173`) output and proxy logs |
+
+Useful log inspection commands:
+
+```bash
+# Tail every service log at once
+tail -f .logs/*.log
+
+# Watch only the end-to-end Kafka + Sidekiq event pipeline
+tail -f .logs/*_karafka.log .logs/notification_service_sidekiq.log
+
+# Tail a single service
+tail -f .logs/order_api.log
+
+# Trace a specific order across all services
+grep -rn "ORD-..." .logs/
+```
+
+### Manual Start (Separate Terminals)
 Open separate terminals for the Karafka consumers and Sidekiq worker:
 
 ```bash
@@ -112,6 +184,12 @@ Optional HTTP API servers:
 cd /home/nitanshu/workspace/microservices-lab/order_api && bundle exec rails server -p 3000
 cd /home/nitanshu/workspace/microservices-lab/notification_service && bundle exec rails server -p 3001
 cd /home/nitanshu/workspace/microservices-lab/inventory_service && bundle exec rails server -p 3002
+```
+
+Frontend SPA (`storefront_ui`):
+```bash
+cd /home/nitanshu/workspace/microservices-lab/storefront_ui && npm install && npm run dev
+# Opens at http://localhost:5173 (proxies /api/order, /api/inventory, /api/notification)
 ```
 
 ---

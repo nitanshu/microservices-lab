@@ -15,3 +15,7 @@ Thumbs.db
 # Root-level environment files & logs
 /.env*
 *.log
+
+# Local start.sh runtime artifacts
+/.logs/
+/.pids/
